@@ -1,0 +1,16 @@
+{
+  "http_source": {
+    "conn_type": "http",
+    "host": "http",
+    "schema": "http",
+    "port": 8000
+  },
+  "postgres_warehouse": {
+    "conn_type": "postgres",
+    "host": "postgres",
+    "schema": "warehouse",
+    "login": "etl",
+    "password": "etl_password",
+    "port": 5432
+  }
+}
