@@ -1,0 +1,63 @@
+services:
+  http:
+    image: python:3.12-alpine
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        mkdir -p /data
+        cat > /data/data.csv <<'EOF'
+        id,country,request,packet_size
+        1,FR,http://duckduck.fr/1,13
+        2,ES,http://duckduck.es/2,4878
+        3,FR,http://duckduck.fr/3,23
+        4,DE,http://duckduck.de/4,457
+        5,FR,http://duckduck.fr/5,43
+        6,DE,http://duckduck.de/6,857
+        7,FR,http://duckduck.fr/7,13
+        8,GB,http://duckduck.gb/8,457
+        9,GB,http://duckduck.go/9,5157
+        10,US,http://duckduck.us/10,87
+        EOF
+        exec python -m http.server 8000 --directory /data
+    expose:
+      - "8000"
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: etl
+      POSTGRES_PASSWORD: etl_password
+      POSTGRES_DB: warehouse
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U etl -d warehouse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  airflow:
+    image: apache/airflow:2.10.5
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./dagetl.py:/opt/airflow/dags/dagetl.py:ro
+      - ./connections.json:/opt/airflow/connections.json:ro
+    depends_on:
+      http:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate &&
+        airflow connections import /opt/airflow/connections.json &&
+        airflow standalone
+
+volumes:
+  postgres_data:
